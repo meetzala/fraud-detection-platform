@@ -2,7 +2,11 @@ package com.meetzala.fraud;
 
 import com.meetzala.fraud.model.Transaction;
 import com.meetzala.fraud.repository.TransactionRepository;
+import com.meetzala.fraud.repository.AlertRepository;
 import com.meetzala.fraud.service.EnrichmentService;
+import com.meetzala.fraud.service.RuleEngine;
+import com.meetzala.fraud.service.VelocityService;
+import com.meetzala.fraud.producer.AlertProducer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,10 +25,19 @@ class EnrichmentServiceTest {
     private TransactionRepository transactionRepository;
 
     @Mock
-    private EnrichmentService enrichmentService;
+    private AlertRepository alertRepository;
+
+    @Mock
+    private RuleEngine ruleEngine;
+
+    @Mock
+    private VelocityService velocityService;
+
+    @Mock
+    private AlertProducer alertProducer;
 
     @InjectMocks
-    private EnrichmentService service;
+    private EnrichmentService enrichmentService;
 
     @Test
     void testProcessNewTransaction() {
@@ -36,10 +49,13 @@ class EnrichmentServiceTest {
 
         when(transactionRepository.existsByTransactionId("TXN-001")).thenReturn(false);
         when(transactionRepository.save(tx)).thenReturn(tx);
+        when(velocityService.checkVelocity("ACC-001", new BigDecimal("100.00"))).thenReturn(0.1);
+        when(ruleEngine.evaluate(any(), any())).thenReturn(new RuleEngine.FraudAssessment(false, 0.1, null, null, null));
 
-        service.process(tx);
+        enrichmentService.process(tx);
 
         verify(transactionRepository, times(1)).save(tx);
+        verify(alertProducer, never()).sendAlert(any());
     }
 
     @Test
@@ -49,7 +65,7 @@ class EnrichmentServiceTest {
 
         when(transactionRepository.existsByTransactionId("TXN-DUP")).thenReturn(true);
 
-        service.process(tx);
+        enrichmentService.process(tx);
 
         verify(transactionRepository, never()).save(any());
     }
