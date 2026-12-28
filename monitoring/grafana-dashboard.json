@@ -1,0 +1,71 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "fraud-detection-platform",
+    "title": "Fraud Detection Platform — Production Metrics",
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Transaction Rate (TPS)",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "rate(ml_service_requests_total{endpoint=\"/predict\"}[1m])",
+            "legendFormat": "predictions/sec"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "ops",
+            "decimals": 0
+          }
+        }
+      },
+      {
+        "id": 2,
+        "title": "p99 Latency",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.99, rate(ml_service_request_duration_seconds_bucket[5m]))",
+            "legendFormat": "p99 latency"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "decimals": 4
+          }
+        }
+      },
+      {
+        "id": 3,
+        "title": "Fraud Probability Distribution",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "avg(ml_service_requests_total) by (risk_level)",
+            "legendFormat": "{{risk_level}}"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Error Rate",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "rate(ml_service_requests_total{status=~\"5..\"}[5m])",
+            "legendFormat": "5xx errors/sec"
+          }
+        ]
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "10s"
+  }
+}

@@ -1,0 +1,58 @@
+name: Deploy fraud-detection-platform
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build Java service
+        run: |
+          cd java-service
+          mvn clean package -DskipTests
+
+      - name: Build Docker images
+        run: |
+          docker build -t meetzala/fraud-enrichment-service:${{ github.ref_name }} ./java-service
+          docker tag meetzala/fraud-enrichment-service:${{ github.ref_name }} meetzala/fraud-enrichment-service:latest
+          docker build -t meetzala/fraud-ml-service:${{ github.ref_name }} ./python-service
+          docker tag meetzala/fraud-ml-service:${{ github.ref_name }} meetzala/fraud-ml-service:latest
+
+      - name: Push to Docker Hub
+        env:
+          DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
+        run: |
+          echo "${DOCKER_HUB_TOKEN}" | docker login -u meetzala --password-stdin
+          docker push meetzala/fraud-enrichment-service:latest
+          docker push meetzala/fraud-ml-service:latest
+
+      - name: Deploy to Kubernetes
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_DATA }}
+        run: |
+          echo "${KUBECONFIG_DATA}" > kubeconfig
+          export KUBECONFIG=kubeconfig
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/java-enrichment-service --timeout=300s
+          kubectl rollout status deployment/python-ml-service --timeout=300s
+
+      - name: Notify
+        run: |
+          echo "Deployed fraud-detection-platform v${{ github.ref_name }}"

@@ -1,0 +1,50 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "java-enrichment-service"
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: ["default"]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_app]
+        target_label: app
+        regex: java-enrichment-service
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        target_label: __scrape__
+        regex: "true"
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+        target_label: __address__
+        regex: (.+)
+        replacement: $1:8080
+
+  - job_name: "python-ml-service"
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: ["default"]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_app]
+        target_label: app
+        regex: python-ml-service
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        target_label: __scrape__
+        regex: "true"
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+        target_label: __address__
+        regex: (.+)
+        replacement: $1:8001
+
+  - job_name: "kubernetes-pods"
+    kubernetes_sd_configs:
+      - role: pod
+
+  - job_name: "kubernetes-nodes"
+    kubernetes_sd_configs:
+      - role: node
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token

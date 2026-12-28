@@ -1,0 +1,58 @@
+{
+  "family": "fraud-detection-platform",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "2048",
+  "memory": "4096",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskRole",
+  "containerDefinitions": [
+    {
+      "name": "java-enrichment-service",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/fraud-enrichment-service:latest",
+      "portMappings": [
+        { "containerPort": 8080, "protocol": "tcp" }
+      ],
+      "environment": [
+        { "name": "SPRING_DATASOURCE_URL", "value": "" },
+        { "name": "SPRING_KAFKA_BOOTSTRAP_SERVERS", "value": "" },
+        { "name": "SPRING_DATA_REDIS_HOST", "value": "" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/fraud-java-service",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "fraud-java"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:8080/api/health || exit 1"],
+        "interval": 30,
+        "timeout": 10,
+        "retries": 3
+      }
+    },
+    {
+      "name": "python-ml-service",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/fraud-ml-service:latest",
+      "portMappings": [
+        { "containerPort": 8001, "protocol": "tcp" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/fraud-python-service",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "fraud-python"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"],
+        "interval": 30,
+        "timeout": 10,
+        "retries": 3
+      }
+    }
+  ]
+}
